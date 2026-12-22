@@ -17,6 +17,8 @@ pacman -Syu --needed --noconfirm \
 	ttf-dejavu           \
 	wayland
 
+# Tencent's CDN sometimes closes the TLS connection mid-download.
+sed -i '/https::/s/--retry 3/--retry 3 --retry-all-errors --speed-limit 1024 --speed-time 30/' /etc/makepkg.conf
 make-aur-package linuxqq
 make-aur-package linuxqq-wayland-fix
 
