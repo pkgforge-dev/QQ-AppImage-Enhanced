@@ -1,0 +1,34 @@
+# Sourced by AppRun after the updater.
+[ -n "${WAYLAND_DISPLAY:-}" ] || return 0
+for arg do
+	case "$arg" in
+		--ozone-platform=wayland) qq_wayland=1 ;;
+		--ozone-platform=*) return 0 ;;
+	esac
+done
+if [ -z "${qq_wayland:-}" ]; then
+	set -- --ozone-platform=wayland "$@"
+fi
+
+# The upstream xdg-open wrapper restores the desktop environment for external apps.
+export QQ_WAYLAND_FIX_ORIG=1
+export QQ_WAYLAND_FIX_ORIG_SET_PATH=1 QQ_WAYLAND_FIX_ORIG_PATH="${PATH#"$APPDIR/bin:"}"
+export QQ_WAYLAND_FIX_ORIG_SET_XDG_SESSION_TYPE="${XDG_SESSION_TYPE+1}"
+export QQ_WAYLAND_FIX_ORIG_XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-}"
+export QQ_WAYLAND_FIX_ORIG_SET_MESA_SHADER_CACHE_DISABLE="${MESA_SHADER_CACHE_DISABLE+1}"
+export QQ_WAYLAND_FIX_ORIG_MESA_SHADER_CACHE_DISABLE="${MESA_SHADER_CACHE_DISABLE:-}"
+export QQ_WAYLAND_FIX_ORIG_SET_VK_DRIVER_FILES="${VK_DRIVER_FILES+1}"
+export QQ_WAYLAND_FIX_ORIG_VK_DRIVER_FILES="${VK_DRIVER_FILES:-}"
+
+fixdir="$APPDIR/lib/linuxqq-wayland-fix"
+export QQ_WAYLAND_FIX_INJECT="$fixdir/inject/main.cjs"
+export QQ_SCREENSHOT_HELPER="$fixdir/qq-screenshot-helper"
+# QQ gates screen sharing on X11. The portal hook reports Wayland to its capture SDK.
+export XDG_SESSION_TYPE=x11
+export MESA_SHADER_CACHE_DISABLE="${MESA_SHADER_CACHE_DISABLE:-true}"
+
+LD_PRELOAD=
+for lib in wl-portal clipbridge screenshot borderfix ime inject; do
+	LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}$fixdir/libqq-$lib.so"
+done
+export LD_PRELOAD

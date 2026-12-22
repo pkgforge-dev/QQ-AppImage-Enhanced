@@ -1,0 +1,6 @@
+/AppDir/
+/dist/
+/_test-app/
+/linuxqq/
+/linuxqq-wayland-fix/
+*.AppImage*
