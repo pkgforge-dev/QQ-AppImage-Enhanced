@@ -52,14 +52,7 @@ curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 --max-time 600 \
 	--speed-limit 1024 --speed-time 30 "$url" -o "$tmp/qq.deb"
 bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
 bsdtar -xf "$tmp/data.tar.xz" -C ./AppDir/bin --strip-components 3 ./opt/QQ
-version=$(jq -er '.version' ./AppDir/bin/resources/app/package.json)
-for arch in amd64 arm64; do
-	grep -Fq "linuxqq_${version}_$arch.deb" "$tmp/qq.yaml" || {
-		echo "QQ $version is unavailable for $arch" >&2
-		exit 1
-	}
-done
-printf '%s\n' "$version" > ~/version
+jq -er '.version' ./AppDir/bin/resources/app/package.json > ~/version
 
 echo "Building linuxqq-wayland-fix..."
 repo=https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix.git
