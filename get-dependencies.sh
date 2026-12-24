@@ -2,11 +2,45 @@
 
 set -eu
 
-case "$(uname -m)" in
-	x86_64) download_key=x64DownloadUrl ;;
-	aarch64) download_key=armDownloadUrl ;;
-	*) echo "Unsupported QQ architecture: $(uname -m)" >&2; exit 1 ;;
+qq_sources() {
+	base=https://raw.githubusercontent.com/flathub/com.qq.QQ/master
+	curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 \
+		"$base/com.qq.QQ.yaml" | yq -o=json '.' | jq -ce '
+		[.modules[] | objects | select(.name == "qq") | .sources[]
+			| select(.type == "extra-data" and .filename == "qq.deb")]
+		| def package($arch; $deb):
+			map(select(."only-arches" == [$arch]))
+			| if length != 1 then error("Expected one QQ package for " + $arch) end
+			| .[0]
+			| if (.sha256 | test("^[0-9a-f]{64}$") | not) then
+				error("Invalid QQ checksum for " + $arch)
+			  end
+			| (.url | capture("^https://qqdl[.]gtimg[.]cn/qqfile/QQNT/"
+				+ "[0-9.]+/beta/[a-f0-9]+/linuxqq_"
+				+ "(?<version>[0-9]+[.][0-9]+[.][0-9]+-[0-9]+)_"
+				+ $deb + "[.]deb$") // error("Invalid QQ URL for " + $arch)) as $v
+			| {url, sha256, version: $v.version};
+		{x86_64: package("x86_64"; "amd64"), aarch64: package("aarch64"; "arm64")}
+		| if .x86_64.version != .aarch64.version then
+			error("QQ versions differ: " + .x86_64.version + " vs " + .aarch64.version)
+		  end'
+}
+
+if [ "${1:-}" = --sources ]; then
+	qq_sources
+	exit 0
+fi
+
+arch=$(uname -m)
+case "$arch" in
+	x86_64|aarch64) ;;
+	*) echo "Unsupported QQ architecture: $arch" >&2; exit 1 ;;
 esac
+
+set --
+if [ -z "${QQ_SOURCES:-}" ]; then
+	set -- go-yq
+fi
 
 echo "Installing package dependencies..."
 echo "---------------------------------------------------------------"
@@ -32,56 +66,33 @@ pacman -Syu --needed --noconfirm \
 	pipewire-audio       \
 	pipewire-jack        \
 	ttf-dejavu           \
-	wayland
+	wayland              \
+	"$@"
 
 echo "Installing debloated packages..."
 echo "---------------------------------------------------------------"
 get-debloated-pkgs --add-common --prefer-nano
 
-echo "Downloading QQ..."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-config=https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json
-sign=https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign
+sources=${QQ_SOURCES:-$(qq_sources)}
+pkg=$(printf '%s\n' "$sources" | jq -ce --arg arch "$arch" '.[$arch]')
+url=$(printf '%s\n' "$pkg" | jq -er '.url')
+sha=$(printf '%s\n' "$pkg" | jq -er '.sha256')
+version=$(printf '%s\n' "$pkg" | jq -er '.version')
 
-download_qq() {
-	echo "Fetching QQ download configuration..."
-	curl -fsSL --connect-timeout 15 --max-time 30 \
-		"$config" -o "$tmp/config.json" || return 1
-	jq -ec --arg key "$download_key" '.Linux[$key].deb | strings | {url: .}' \
-		"$tmp/config.json" > "$tmp/request.json" || return 1
-
-	echo "Requesting a fresh QQ download signature..."
-	curl -fsSL --connect-timeout 15 --max-time 30 "$sign" \
-		-H 'Content-Type: application/json' \
-		-H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
-		--data-binary "@$tmp/request.json" -o "$tmp/sign.json" || return 1
-	url=$(jq -er 'select(.retcode == 0) | .data.url | strings |
-		select(startswith("https://qqdl.gtimg.cn/qqfile/"))' \
-		"$tmp/sign.json") || return 1
-
-	echo "Downloading the QQ Debian package..."
-	curl -fsSL --connect-timeout 15 --max-time 600 \
-		--speed-limit 1024 --speed-time 30 \
-		"$url" -o "$tmp/qq.deb" || return 1
-	bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
-}
-
-attempt=1
-delay=5
-until download_qq; do
-	if [ "$attempt" -ge 6 ]; then
-		echo "QQ download failed after $attempt attempts." >&2
-		exit 1
-	fi
-	echo "QQ download attempt $attempt failed. Retrying in ${delay}s..." >&2
-	sleep "$delay"
-	delay=$((delay * 2))
-	attempt=$((attempt + 1))
-done
-
+echo "Downloading $url"
+curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 --max-time 600 \
+	--speed-limit 1024 --speed-time 30 "$url" -o "$tmp/qq.deb"
+printf '%s  %s\n' "$sha" "$tmp/qq.deb" | sha256sum -c -
+bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
 bsdtar -xf "$tmp/data.tar.xz" -C ./AppDir/bin --strip-components 3 ./opt/QQ
-jq -er '.version' ./AppDir/bin/resources/app/package.json > ~/version
+actual=$(jq -er '.version' ./AppDir/bin/resources/app/package.json)
+if [ "$actual" != "$version" ]; then
+	echo "Expected QQ $version, got $actual" >&2
+	exit 1
+fi
+printf '%s\n' "$version" > ~/version
 
 echo "Building linuxqq-wayland-fix..."
 repo=https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix.git

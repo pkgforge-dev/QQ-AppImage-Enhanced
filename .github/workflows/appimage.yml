@@ -11,10 +11,26 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      sources: ${{ steps.qq.outputs.sources }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve both QQ packages from one Flathub manifest
+        id: qq
+        run: |
+          sources=$(sh ./get-dependencies.sh --sources)
+          echo "sources=$sources" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
     name: "${{ matrix.name }} (${{ matrix.arch }})"
     runs-on: ${{ matrix.runs-on }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { runs-on: ubuntu-24.04, name: Build AppImage, arch: x86_64 }
@@ -27,6 +43,8 @@ jobs:
       - name: Preparing Container
         uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd # v6
       - name: Install Dependencies
+        env:
+          QQ_SOURCES: ${{ needs.prepare.outputs.sources }}
         run: /bin/sh ./get-dependencies.sh
       - name: Make AppImage
         run: /bin/sh ./make-appimage.sh
@@ -38,14 +56,41 @@ jobs:
 
   release:
     if: ${{ github.ref == 'refs/heads/main' }}
-    needs: [build]
+    needs: [prepare, build]
     permissions:
       contents: write
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           pattern: AppImage-*
-          merge-multiple: true
+      - name: Check both AppImages and prevent QQ downgrades
+        shell: bash
+        env:
+          VERSION: ${{ fromJSON(needs.prepare.outputs.sources).x86_64.version }}
+        run: |
+          # Older releases used 3.2.36_55723-1 instead of 3.2.36-55723.
+          highest=$(
+            { cat LATEST_VERSION; git tag --list; } |
+              sed -En 's/^([0-9]+\.[0-9]+\.[0-9]+)[_-]([0-9]+)(-[0-9]+)?(@.*)?$/\1-\2/p' |
+              sort -V | tail -1
+          )
+          if dpkg --compare-versions "$VERSION" lt "${highest:?Missing release history}"; then
+            echo "::error::Refusing to downgrade QQ from $highest to $VERSION"
+            exit 1
+          fi
+          for arch in x86_64 aarch64; do
+            dir=AppImage-$arch
+            grep -Fx "X-AppImage-Arch=$arch" "$dir/appinfo"
+            grep -Fx "X-AppImage-Version=$VERSION" "$dir/appinfo"
+            image="$dir/QQ-$VERSION-anylinux-$arch.AppImage"
+            mv "$image" "$image.zsync" .
+          done
+          mv AppImage-x86_64/appinfo .
       - name: Release AppImage
         uses: pkgforge-dev/make-stable-appimage-release@4ed3d48ccb065352b6e6c0db6d39885b201c54a0 #v1.1
