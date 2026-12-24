@@ -31,6 +31,8 @@ The desktop entry passes `--no-sandbox`, as in Tencent’s AppImage. When launch
 
 On Wayland, QQ uses [linuxqq-wayland-fix](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix) by default for screen sharing, screenshots, clipboard and input methods.
 
+On aarch64, the input method popup positioning fix and some screen sharing fixes are unavailable. See the [upstream ARM64 limitations](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/blob/v0.2.44/docs/常见问题与排错.md#arm64-上不生效的修复).
+
 Pass `--ozone-platform=x11` to run QQ on X11 without the fixes. To skip the hook and let QQ choose the display backend, set `QQ_WAYLAND_FIX_DISABLE=1`.
 
 ```sh

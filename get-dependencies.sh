@@ -2,6 +2,12 @@
 
 set -eu
 
+case "$(uname -m)" in
+	x86_64) download_key=x64DownloadUrl ;;
+	aarch64) download_key=armDownloadUrl ;;
+	*) echo "Unsupported QQ architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
 echo "Installing package dependencies..."
 echo "---------------------------------------------------------------"
 pacman -Syu --needed --noconfirm \
@@ -42,7 +48,7 @@ download_qq() {
 	echo "Fetching QQ download configuration..."
 	curl -fsSL --connect-timeout 15 --max-time 30 \
 		"$config" -o "$tmp/config.json" || return 1
-	jq -ec '.Linux.x64DownloadUrl.deb | strings | {url: .}' \
+	jq -ec --arg key "$download_key" '.Linux[$key].deb | strings | {url: .}' \
 		"$tmp/config.json" > "$tmp/request.json" || return 1
 
 	echo "Requesting a fresh QQ download signature..."
