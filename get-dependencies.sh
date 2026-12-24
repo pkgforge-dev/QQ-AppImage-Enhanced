@@ -37,19 +37,43 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 config=https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json
 sign=https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign
-curl -fsSL --retry 3 "$config" -o "$tmp/config.json"
-jq -ec '.Linux.x64DownloadUrl.deb | strings | {url: .}' \
-	"$tmp/config.json" > "$tmp/request.json"
-# Tencent's website signs the download URL before fetching the package.
-curl -fsSL --retry 3 "$sign" \
-	-H 'Content-Type: application/json' \
-	-H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
-	--data-binary "@$tmp/request.json" -o "$tmp/sign.json"
-url=$(jq -er 'select(.retcode == 0) | .data.url | strings |
-	select(startswith("https://qqdl.gtimg.cn/qqfile/"))' "$tmp/sign.json")
-curl -fsSL --retry 3 --retry-all-errors --speed-limit 1024 --speed-time 30 \
-	"$url" -o "$tmp/qq.deb"
-bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
+
+download_qq() {
+	echo "Fetching QQ download configuration..."
+	curl -fsSL --connect-timeout 15 --max-time 30 \
+		"$config" -o "$tmp/config.json" || return 1
+	jq -ec '.Linux.x64DownloadUrl.deb | strings | {url: .}' \
+		"$tmp/config.json" > "$tmp/request.json" || return 1
+
+	echo "Requesting a fresh QQ download signature..."
+	curl -fsSL --connect-timeout 15 --max-time 30 "$sign" \
+		-H 'Content-Type: application/json' \
+		-H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
+		--data-binary "@$tmp/request.json" -o "$tmp/sign.json" || return 1
+	url=$(jq -er 'select(.retcode == 0) | .data.url | strings |
+		select(startswith("https://qqdl.gtimg.cn/qqfile/"))' \
+		"$tmp/sign.json") || return 1
+
+	echo "Downloading the QQ Debian package..."
+	curl -fsSL --connect-timeout 15 --max-time 600 \
+		--speed-limit 1024 --speed-time 30 \
+		"$url" -o "$tmp/qq.deb" || return 1
+	bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
+}
+
+attempt=1
+delay=5
+until download_qq; do
+	if [ "$attempt" -ge 6 ]; then
+		echo "QQ download failed after $attempt attempts." >&2
+		exit 1
+	fi
+	echo "QQ download attempt $attempt failed. Retrying in ${delay}s..." >&2
+	sleep "$delay"
+	delay=$((delay * 2))
+	attempt=$((attempt + 1))
+done
+
 bsdtar -xf "$tmp/data.tar.xz" -C ./AppDir/bin --strip-components 3 ./opt/QQ
 jq -er '.version' ./AppDir/bin/resources/app/package.json > ~/version
 
