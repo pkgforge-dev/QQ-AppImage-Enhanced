@@ -1,6 +1,10 @@
-/AppDir/
+/AppDir/*
+!/AppDir/bin/
+/AppDir/bin/*
+!/AppDir/bin/90-qq-wayland.hook
+!/AppDir/qq.desktop
+!/AppDir/qq.png
 /dist/
 /_test-app/
-/linuxqq/
 /linuxqq-wayland-fix/
 *.AppImage*

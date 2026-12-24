@@ -7,7 +7,7 @@
 [![Latest Stable Release](https://img.shields.io/github/v/release/pkgforge-dev/QQ-AppImage-Enhanced)](https://github.com/pkgforge-dev/QQ-AppImage-Enhanced/releases/latest)
 
 <p align="center">
-  <img src="qq.png" width="128" />
+  <img src="AppDir/qq.png" width="128" />
 </p>
 
 
@@ -19,7 +19,7 @@
 
 ---
 
-Unofficial AppImage of QQ for Linux, packaged from [linuxqq](https://aur.archlinux.org/packages/linuxqq) with [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages/blob/main/useful-tools/quick-sharun.sh).
+Unofficial AppImage of QQ for Linux, packaged from [Tencent’s Linux download](https://im.qq.com/linux) with [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages/blob/main/useful-tools/quick-sharun.sh).
 
 **This AppImage bundles its dependencies and can run on older and musl-based Linux distributions.**
 
