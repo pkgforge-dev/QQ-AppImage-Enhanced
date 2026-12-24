@@ -2,6 +2,9 @@
 
 set -eu
 
+ARCH=$(uname -m)
+export ARCH
+
 echo "Installing package dependencies..."
 echo "---------------------------------------------------------------"
 pacman -Syu --needed --noconfirm \
@@ -33,25 +36,20 @@ echo "Installing debloated packages..."
 echo "---------------------------------------------------------------"
 get-debloated-pkgs --add-common --prefer-nano
 
-echo "Downloading QQ..."
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-base=https://raw.githubusercontent.com/flathub/com.qq.QQ/master
-curl -fsSL --retry 3 "$base/com.qq.QQ.yaml" -o "$tmp/qq.yaml"
-url=$(ARCH=$(uname -m) yq -er '
+# Tencent's website can serve different QQ builds to different runners.
+flathub=https://raw.githubusercontent.com/flathub/com.qq.QQ/master
+url=$(curl -fsSL --retry 3 "$flathub/com.qq.QQ.yaml" | yq -er '
 	.modules[] | select(.name == "qq") | .sources[]
 	| select(.filename == "qq.deb" and .only-arches[0] == strenv(ARCH))
-	| .url' "$tmp/qq.yaml")
-case "$url" in
-	https://qqdl.gtimg.cn/qqfile/*.deb) ;;
-	*) echo "Unexpected QQ download URL: $url" >&2; exit 1 ;;
-esac
+	| .url | select(. == "https://qqdl.gtimg.cn/qqfile/*.deb")')
 
 echo "Downloading $url"
+deb=$(mktemp)
+trap 'rm -f "$deb"' EXIT
 curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 --max-time 600 \
-	--speed-limit 1024 --speed-time 30 "$url" -o "$tmp/qq.deb"
-bsdtar -xf "$tmp/qq.deb" -C "$tmp" data.tar.xz
-bsdtar -xf "$tmp/data.tar.xz" -C ./AppDir/bin --strip-components 3 ./opt/QQ
+	--speed-limit 1024 --speed-time 30 "$url" -o "$deb"
+bsdtar -xOf "$deb" 'data.tar.*' |
+	bsdtar -xf - -C ./AppDir/bin --strip-components 3 ./opt/QQ
 jq -er '.version' ./AppDir/bin/resources/app/package.json > ~/version
 
 echo "Building linuxqq-wayland-fix..."

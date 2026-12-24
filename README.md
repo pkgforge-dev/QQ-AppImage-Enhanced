@@ -19,7 +19,7 @@
 
 ---
 
-Unofficial AppImage of QQ for Linux, packaged from [Tencent’s Linux download](https://im.qq.com/linux) with [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages/blob/main/useful-tools/quick-sharun.sh).
+Unofficial AppImage of QQ for Linux, built with [quick-sharun](https://github.com/pkgforge-dev/Anylinux-AppImages/blob/main/useful-tools/quick-sharun.sh). The build downloads Tencent’s Debian package using the URL in [Flathub’s QQ manifest](https://github.com/flathub/com.qq.QQ/blob/master/com.qq.QQ.yaml) and reads the version from QQ’s `package.json`.
 
 **This AppImage bundles its dependencies and can run on older and musl-based Linux distributions.**
 
