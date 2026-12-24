@@ -24,9 +24,6 @@ quick-sharun ./AppDir/bin/* \
 	/usr/lib/linuxqq-wayland-fix \
 	/usr/share/licenses/linuxqq-wayland-fix
 
-# sharun clears LD_PRELOAD on every exec, including QQ's subprocesses.
-echo 'SHARUN_ALLOW_LD_PRELOAD=${QQ_WAYLAND_FIX_ORIG}' >> ./AppDir/.env
-
 # Turn AppDir into AppImage
 quick-sharun --make-appimage
 
