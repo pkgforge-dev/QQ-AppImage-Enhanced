@@ -9,9 +9,12 @@ pacman -Syu --needed --noconfirm \
 	libcups              \
 	libpipewire          \
 	libpulse             \
+	libsamplerate        \
 	libssh2              \
 	libxss               \
 	libxtst              \
+	ncurses              \
+	nettle3              \
 	pipewire-audio       \
 	pipewire-jack        \
 	ttf-dejavu           \

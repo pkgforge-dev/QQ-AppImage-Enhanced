@@ -24,6 +24,10 @@ cp -a /opt/QQ/. ./AppDir/bin/
 quick-sharun ./AppDir/bin/* \
 	/usr/lib/libappindicator3.so* \
 	/usr/lib/libcups.so.2 \
+	/usr/lib/libhogweed.so.6 \
+	/usr/lib/libncursesw.so.6 \
+	/usr/lib/libnettle.so.8 \
+	/usr/lib/libsamplerate.so.0 \
 	/usr/lib/libssh2.so.1 \
 	/usr/lib/linuxqq-wayland-fix \
 	/usr/share/licenses/linuxqq-wayland-fix

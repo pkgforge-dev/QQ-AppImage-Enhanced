@@ -1,12 +1,16 @@
 # Sourced by AppRun after the updater.
 [ -n "${WAYLAND_DISPLAY:-}" ] || return 0
+[ "${QQ_WAYLAND_FIX_DISABLE:-}" != 1 ] || return 0
+
+qq_wayland=0
 for arg do
 	case "$arg" in
+		--) break ;;
 		--ozone-platform=wayland) qq_wayland=1 ;;
-		--ozone-platform=*) return 0 ;;
+		--ozone-platform|--ozone-platform=*) return 0 ;;
 	esac
 done
-if [ -z "${qq_wayland:-}" ]; then
+if [ "$qq_wayland" = 0 ]; then
 	set -- --ozone-platform=wayland "$@"
 fi
 
