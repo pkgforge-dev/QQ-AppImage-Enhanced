@@ -3,7 +3,6 @@
 set -eu
 
 ARCH=$(uname -m)
-export ARCH
 
 echo "Installing package dependencies..."
 echo "---------------------------------------------------------------"
@@ -11,7 +10,6 @@ pacman -Syu --needed --noconfirm \
 	alsa-lib             \
 	at-spi2-core         \
 	gjs                  \
-	go-yq                \
 	gtk3                 \
 	libappindicator-gtk3 \
 	libcups              \
@@ -36,12 +34,22 @@ echo "Installing debloated packages..."
 echo "---------------------------------------------------------------"
 get-debloated-pkgs --add-common --prefer-nano
 
-# Tencent's website can serve different QQ builds to different runners.
-flathub=https://raw.githubusercontent.com/flathub/com.qq.QQ/master
-url=$(curl -fsSL --retry 3 "$flathub/com.qq.QQ.yaml" | yq -er '
-	.modules[] | select(.name == "qq") | .sources[]
-	| select(.filename == "qq.deb" and .only-arches[0] == strenv(ARCH))
-	| .url | select(. == "https://qqdl.gtimg.cn/qqfile/*.deb")')
+case "$ARCH" in
+	x86_64) deb_arch=amd64 ;;
+	aarch64) deb_arch=arm64 ;;
+	*) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+
+# Tencent's QQ changelog lists direct downloads, newest first.
+id=DVXNoRlpKaWhEY015
+url=$(curl -fsSL --retry 3 --max-time 30 -e "https://docs.qq.com/doc/$id" \
+	"https://docs.qq.com/dop-api/opendoc?id=$id&normal=1&outformat=1" |
+	jq -er --arg arch "$deb_arch" '
+		first(.. | strings | scan(
+			"https://qqdl[.]gtimg[.]cn/qqfile/QQNT/[0-9.]+/beta/" +
+			"[0-9a-f]+/linuxqq_[0-9.]+-[0-9]+_\($arch)[.]deb"
+		)) // error("No QQ download for \($arch)")
+	')
 
 echo "Downloading $url"
 deb=$(mktemp)
