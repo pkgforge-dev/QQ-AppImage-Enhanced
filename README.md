@@ -31,6 +31,8 @@ The desktop entry passes `--no-sandbox`, as in Tencent’s AppImage. When launch
 
 Each build bundles the latest stable release of [linuxqq-wayland-fix](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix). On both X11 and Wayland, you can send and play voice messages, right-click messages to translate them, preview files and links, open QQ Flash Transfer (闪传) cards and manage multiple chats at once.
 
+Group notifications also [show who reviewed a request or invitation to join a group](https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix/releases/tag/v0.2.48) when QQ provides that information. Click the reviewer's name to open their profile.
+
 | How you start QQ | What runs |
 | --- | --- |
 | On X11 | Shared enhancements only |
@@ -77,6 +79,7 @@ Use one assignment per line. Remove a line to restore its default. Run `./QQ.App
 | `QQ_LINKCARD_DISABLE=1` | Disable link previews. |
 | `QQ_LINKCARD_FETCH=tencent` | Use Tencent for all previews. The default (`known`) fetches selected sites directly. `all` contacts any public site directly, revealing your IP address to it. |
 | `QQ_HOVERTIME_DISABLE=1` | Restore QQ's original hover delay for message timestamps. |
+| `QQ_NOTICE_ACTOR_DISABLE=1` | Hide the reviewer (处理人) in group join requests and invitation notifications. |
 | `QQ_MULTIREMOVE_DISABLE=1` | Hide the option to remove multiple chats from the conversation list. |
 | `QQ_KICKBLOCK_DISABLE=1` | Hide the combined action to remove and block a group member. |
 
